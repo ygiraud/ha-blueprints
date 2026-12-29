@@ -52,7 +52,6 @@ blueprint:
           enable_second: true
 
 mode: restart
-max_exceeded: silent
 
 triggers:
   - alias: Présence détectée

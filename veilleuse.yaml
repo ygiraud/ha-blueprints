@@ -37,7 +37,6 @@ blueprint:
           unit_of_measurement: "%"
 
 mode: restart
-max_exceeded: silent
 
 variables:
   brightness_pct: !input brightness
