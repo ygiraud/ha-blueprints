@@ -92,14 +92,16 @@ Le blueprint reevalue son etat toutes les 30 minutes et sur les changements de p
 Fonctionnement :
 - l'activation depend de `input_boolean.chauffage`
 - l'absence est mesuree depuis le dernier depart de la maison, via les capteurs `binary_sensor.<personne>_a_la_maison` (repli sur l'entité `person` si le capteur n'existe pas)
-- les appels Netatmo ne sont faits que si la consigne differe de la cible, pour eviter les erreurs API 429
+- les appels Netatmo ne sont faits que si la consigne differe de la cible ou si la vanne n'est plus en preset `manual`, pour eviter les erreurs API 429
+- avec un minuteur de derogation, un reglage manuel est conserve jusqu'a la plage suivante (1 h au minimum), sauf fenetre ouverte ou absence confirmee
+- avec un capteur de temperature de la piece, le chauffage est reduit quand la piece depasse deja la consigne prevue
 
 Pré-requis :
 - Home Assistant `2024.6.0` minimum
 - au moins un chauffage Netatmo (`climate`) et/ou NodOn (`select` MQTT)
 - si aucune personne n'est configuree, l'entité `input_select.mode_de_maison`
-- le script `script.set_netatmo_temperature_safe` pour les chauffages Netatmo
 - `input_boolean.chauffage` pour activer la gestion
+- optionnel : une entité `timer` pour la derogation manuelle et un `sensor` de temperature pour la piece
 - optionnel : un capteur binaire `binary_sensor.<personne>_a_la_maison` (template, `home` / hors `home`) par personne suivie
 - optionnel : `input_boolean.debug`, `notification_engine.create_event` et l'entrée `Personnes notifiées en debug` pour les notifications de debug (vide = debug desactive)
 

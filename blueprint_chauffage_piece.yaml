@@ -1,11 +1,16 @@
 blueprint:
   name: Chauffage par pièce
-  description: >-
-    Pilote le chauffage d'une pièce avec une logique simple et lisible :
-    vannes Netatmo via température de consigne et modules fil pilote NodOn via select.
-    Les appels Netatmo passent par un script sécurisé pour éviter les limites API.
-    Si aucune personne n'est définie, la présence est déduite de input_select.mode_de_maison.
-    L'absence est prise en compte après un délai, quelle que soit la source de présence.
+  description: 'Pilote le chauffage d''une pièce avec une logique simple et lisible
+    : vannes Netatmo via température de consigne et modules fil pilote NodOn via select.
+    Si aucune personne n''est définie, la présence est déduite de input_select.mode_de_maison.
+    L''absence est prise en compte après un délai, quelle que soit la source de présence.
+    Pendant ce délai de confirmation, la consigne en cours est conservée (y compris
+    après un redémarrage de Home Assistant). Les consignes sont renvoyées toutes les
+    30 minutes pour ne pas expirer. Avec un minuteur de dérogation, un réglage manuel
+    est conservé jusqu''à la plage suivante (1 h au minimum), sauf fenêtre ouverte
+    ou absence confirmée. Un capteur de température de la pièce peut être ajouté :
+    si la pièce dépasse déjà la consigne prévue (poêle, soleil...), le chauffage passe
+    dans un mode réduit jusqu''à ce qu''elle redescende sous la consigne.'
   domain: automation
   homeassistant:
     min_version: 2024.6.0
@@ -21,8 +26,10 @@ blueprint:
           default: []
           selector:
             entity:
-              domain: climate
+              domain:
+              - climate
               multiple: true
+              reorder: false
         nodon_select_entities:
           name: Chauffages NodOn
           description: Liste optionnelle des entités select à piloter.
@@ -31,37 +38,48 @@ blueprint:
             entity:
               multiple: true
               filter:
-                - integration: mqtt
-                  domain: select
-
+              - integration: mqtt
+                domain:
+                - select
+              reorder: false
+        derogation_timer:
+          name: Minuteur de dérogation
+          description: Minuteur optionnel. Un réglage fait à la main (vanne, carte,
+            app Maison) est conservé jusqu'à la plage suivante, 1 h au minimum.
+          default: []
+          selector:
+            entity:
+              domain:
+              - timer
+              multiple: false
+              reorder: false
     presence_section:
       name: Présence
       icon: mdi:account-group
-      description: >-
-        Si aucune personne n'est définie, la présence est déterminée par
+      description: Si aucune personne n'est définie, la présence est déterminée par
         input_select.mode_de_maison.
       input:
         persons:
           name: Personnes à surveiller
-          description: >-
-            Si vide, la présence est déterminée par input_select.mode_de_maison.
+          description: Si vide, la présence est déterminée par input_select.mode_de_maison.
             Sinon, il suffit qu'une de ces personnes soit à la maison.
           default: []
           selector:
             entity:
-              domain: person
+              domain:
+              - person
               multiple: true
+              reorder: false
         absence_delay:
           name: Délai avant prise en compte de l'absence
-          description: >-
-            Temps pendant lequel l'absence doit durer avant d'appliquer
+          description: Temps pendant lequel l'absence doit durer avant d'appliquer
             le mode absence.
           default: 60
           selector:
             number:
-              min: 0
-              max: 240
-              step: 1
+              min: 0.0
+              max: 240.0
+              step: 1.0
               mode: box
               unit_of_measurement: min
         mode_absence:
@@ -71,21 +89,24 @@ blueprint:
             select:
               mode: dropdown
               options:
-                - label: Confort
-                  value: confort
-                - label: Confort -1
-                  value: confort -1
-                - label: Confort -2
-                  value: confort -2
-                - label: Éco
-                  value: éco
-                - label: Hors-gel
-                  value: hors-gel
-
+              - label: Confort
+                value: confort
+              - label: Confort -1
+                value: confort -1
+              - label: Confort -2
+                value: confort -2
+              - label: Éco
+                value: éco
+              - label: Hors-gel
+                value: hors-gel
+              multiple: false
+              custom_value: false
+              sort: false
     fenetres_section:
       name: Fenêtres
       icon: mdi:window-open-variant
-      description: Paramètres utilisés pour réduire le chauffage quand une fenêtre reste ouverte.
+      description: Paramètres utilisés pour réduire le chauffage quand une fenêtre
+        reste ouverte.
       collapsed: true
       input:
         window_sensors:
@@ -94,19 +115,20 @@ blueprint:
           default: []
           selector:
             entity:
-              domain: binary_sensor
+              domain:
+              - binary_sensor
               multiple: true
+              reorder: false
         window_open_delay:
           name: Délai avant prise en compte d'une fenêtre ouverte
-          description: >-
-            Temps pendant lequel une fenêtre doit rester ouverte avant d'appliquer
-            le mode fenêtre.
+          description: Temps pendant lequel une fenêtre doit rester ouverte avant
+            d'appliquer le mode fenêtre.
           default: 10
           selector:
             number:
-              min: 0
-              max: 60
-              step: 1
+              min: 0.0
+              max: 60.0
+              step: 1.0
               mode: box
               unit_of_measurement: min
         mode_fenetre:
@@ -116,17 +138,19 @@ blueprint:
             select:
               mode: dropdown
               options:
-                - label: Confort
-                  value: confort
-                - label: Confort -1
-                  value: confort -1
-                - label: Confort -2
-                  value: confort -2
-                - label: Éco
-                  value: éco
-                - label: Hors-gel
-                  value: hors-gel
-
+              - label: Confort
+                value: confort
+              - label: Confort -1
+                value: confort -1
+              - label: Confort -2
+                value: confort -2
+              - label: Éco
+                value: éco
+              - label: Hors-gel
+                value: hors-gel
+              multiple: false
+              custom_value: false
+              sort: false
     temperatures_section:
       name: Températures
       icon: mdi:thermometer
@@ -135,65 +159,118 @@ blueprint:
       input:
         confort_temperature:
           name: Température de confort
-          description: Température de référence utilisée pour calculer les consignes Netatmo.
+          description: Température de référence utilisée pour calculer les consignes
+            Netatmo.
           default: 19
           selector:
             number:
-              min: 7
-              max: 25
+              min: 7.0
+              max: 25.0
               step: 0.5
               mode: box
-              unit_of_measurement: "°C"
+              unit_of_measurement: °C
         eco_temperature:
           name: Température éco
           description: Température appliquée aux Netatmo en mode éco.
           default: 17
           selector:
             number:
-              min: 7
-              max: 25
+              min: 7.0
+              max: 25.0
               step: 0.5
               mode: box
-              unit_of_measurement: "°C"
+              unit_of_measurement: °C
         hors_gel_temperature:
           name: Température hors-gel
           description: Température appliquée aux Netatmo en mode hors-gel.
           default: 7
           selector:
             number:
-              min: 5
-              max: 12
+              min: 5.0
+              max: 12.0
               step: 0.5
               mode: box
-              unit_of_measurement: "°C"
-
+              unit_of_measurement: °C
+    capteur_piece_section:
+      name: Capteur de la pièce
+      icon: mdi:home-thermometer
+      description: Capteur de température d'ambiance optionnel. Quand la pièce est
+        déjà au-dessus de la consigne prévue (plus la marge), le chauffage passe dans
+        le mode de surchauffe et y reste tant que la pièce n'est pas redescendue sous
+        la consigne prévue. Pour les NodOn, la consigne de référence est calculée
+        à partir de la température de confort ci-dessus, qui doit donc correspondre
+        au réglage du radiateur. Un capteur sans nouvelle depuis 2 h est ignoré.
+      collapsed: true
+      input:
+        room_temperature_sensor:
+          name: Capteur de température de la pièce
+          default: ''
+          selector:
+            entity:
+              filter:
+              - domain:
+                - sensor
+                device_class:
+                - temperature
+              multiple: false
+        surchauffe_marge:
+          name: Marge de surchauffe
+          description: Écart au-dessus de la consigne prévue à partir duquel le chauffage
+            est réduit.
+          default: 0.5
+          selector:
+            number:
+              min: 0.0
+              max: 3.0
+              step: 0.1
+              mode: box
+              unit_of_measurement: °C
+        mode_surchauffe:
+          name: Mode si la pièce est trop chaude
+          description: Ne s'applique que s'il est plus froid que le mode prévu.
+          default: éco
+          selector:
+            select:
+              mode: dropdown
+              options:
+              - label: Confort -1
+                value: confort -1
+              - label: Confort -2
+                value: confort -2
+              - label: Éco
+                value: éco
+              - label: Hors-gel
+                value: hors-gel
+              multiple: false
+              custom_value: false
+              sort: false
     plages_semaine_section:
       name: Plages semaine
       icon: mdi:clock-outline
-      description: Heures de début des plages utilisées pour calculer la plage courante en semaine.
+      description: Heures de début des plages utilisées pour calculer la plage courante
+        en semaine.
       collapsed: true
       input:
         semaine_debut_nuit:
           name: Semaine - début nuit
-          default: "22:00:00"
+          default: '22:00:00'
           selector:
             time: {}
         semaine_debut_matin:
           name: Semaine - début matin
-          default: "06:30:00"
+          default: 06:30:00
           selector:
             time: {}
         semaine_debut_journee:
           name: Semaine - début journée
-          default: "08:30:00"
+          default: 08:30:00
           selector:
             time: {}
         semaine_debut_soir:
           name: Semaine - début soir
-          default: "18:00:00"
+          default: '18:00:00'
           selector:
             time: {}
-
     modes_semaine_section:
       name: Modes semaine
       icon: mdi:calendar-clock
@@ -207,16 +284,19 @@ blueprint:
             select:
               mode: dropdown
               options:
-                - label: Confort
-                  value: confort
-                - label: Confort -1
-                  value: confort -1
-                - label: Confort -2
-                  value: confort -2
-                - label: Éco
-                  value: éco
-                - label: Hors-gel
-                  value: hors-gel
+              - label: Confort
+                value: confort
+              - label: Confort -1
+                value: confort -1
+              - label: Confort -2
+                value: confort -2
+              - label: Éco
+                value: éco
+              - label: Hors-gel
+                value: hors-gel
+              multiple: false
+              custom_value: false
+              sort: false
         mode_matin:
           name: Mode matin
           default: confort
@@ -224,16 +304,19 @@ blueprint:
             select:
               mode: dropdown
               options:
-                - label: Confort
-                  value: confort
-                - label: Confort -1
-                  value: confort -1
-                - label: Confort -2
-                  value: confort -2
-                - label: Éco
-                  value: éco
-                - label: Hors-gel
-                  value: hors-gel
+              - label: Confort
+                value: confort
+              - label: Confort -1
+                value: confort -1
+              - label: Confort -2
+                value: confort -2
+              - label: Éco
+                value: éco
+              - label: Hors-gel
+                value: hors-gel
+              multiple: false
+              custom_value: false
+              sort: false
         mode_journee:
           name: Mode journée
           default: éco
@@ -241,16 +324,19 @@ blueprint:
             select:
               mode: dropdown
               options:
-                - label: Confort
-                  value: confort
-                - label: Confort -1
-                  value: confort -1
-                - label: Confort -2
-                  value: confort -2
-                - label: Éco
-                  value: éco
-                - label: Hors-gel
-                  value: hors-gel
+              - label: Confort
+                value: confort
+              - label: Confort -1
+                value: confort -1
+              - label: Confort -2
+                value: confort -2
+              - label: Éco
+                value: éco
+              - label: Hors-gel
+                value: hors-gel
+              multiple: false
+              custom_value: false
+              sort: false
         mode_soir:
           name: Mode soir
           default: confort
@@ -258,44 +344,46 @@ blueprint:
             select:
               mode: dropdown
               options:
-                - label: Confort
-                  value: confort
-                - label: Confort -1
-                  value: confort -1
-                - label: Confort -2
-                  value: confort -2
-                - label: Éco
-                  value: éco
-                - label: Hors-gel
-                  value: hors-gel
-
+              - label: Confort
+                value: confort
+              - label: Confort -1
+                value: confort -1
+              - label: Confort -2
+                value: confort -2
+              - label: Éco
+                value: éco
+              - label: Hors-gel
+                value: hors-gel
+              multiple: false
+              custom_value: false
+              sort: false
     plages_weekend_section:
       name: Plages week-end
       icon: mdi:clock-outline
-      description: Heures de début des plages utilisées pour calculer la plage courante le week-end.
+      description: Heures de début des plages utilisées pour calculer la plage courante
+        le week-end.
       collapsed: true
       input:
         weekend_debut_nuit:
           name: Week-end - début nuit
-          default: "22:30:00"
+          default: '22:30:00'
           selector:
             time: {}
         weekend_debut_matin:
           name: Week-end - début matin
-          default: "08:00:00"
+          default: 08:00:00
           selector:
             time: {}
         weekend_debut_journee:
           name: Week-end - début journée
-          default: "10:00:00"
+          default: '10:00:00'
           selector:
             time: {}
         weekend_debut_soir:
           name: Week-end - début soir
-          default: "18:00:00"
+          default: '18:00:00'
           selector:
             time: {}
-
     modes_weekend_section:
       name: Modes week-end
       icon: mdi:calendar-weekend
@@ -309,16 +397,19 @@ blueprint:
             select:
               mode: dropdown
               options:
-                - label: Confort
-                  value: confort
-                - label: Confort -1
-                  value: confort -1
-                - label: Confort -2
-                  value: confort -2
-                - label: Éco
-                  value: éco
-                - label: Hors-gel
-                  value: hors-gel
+              - label: Confort
+                value: confort
+              - label: Confort -1
+                value: confort -1
+              - label: Confort -2
+                value: confort -2
+              - label: Éco
+                value: éco
+              - label: Hors-gel
+                value: hors-gel
+              multiple: false
+              custom_value: false
+              sort: false
         weekend_mode_matin:
           name: Mode matin
           default: confort
@@ -326,16 +417,19 @@ blueprint:
             select:
               mode: dropdown
               options:
-                - label: Confort
-                  value: confort
-                - label: Confort -1
-                  value: confort -1
-                - label: Confort -2
-                  value: confort -2
-                - label: Éco
-                  value: éco
-                - label: Hors-gel
-                  value: hors-gel
+              - label: Confort
+                value: confort
+              - label: Confort -1
+                value: confort -1
+              - label: Confort -2
+                value: confort -2
+              - label: Éco
+                value: éco
+              - label: Hors-gel
+                value: hors-gel
+              multiple: false
+              custom_value: false
+              sort: false
         weekend_mode_journee:
           name: Mode journée
           default: éco
@@ -343,16 +437,19 @@ blueprint:
             select:
               mode: dropdown
               options:
-                - label: Confort
-                  value: confort
-                - label: Confort -1
-                  value: confort -1
-                - label: Confort -2
-                  value: confort -2
-                - label: Éco
-                  value: éco
-                - label: Hors-gel
-                  value: hors-gel
+              - label: Confort
+                value: confort
+              - label: Confort -1
+                value: confort -1
+              - label: Confort -2
+                value: confort -2
+              - label: Éco
+                value: éco
+              - label: Hors-gel
+                value: hors-gel
+              multiple: false
+              custom_value: false
+              sort: false
         weekend_mode_soir:
           name: Mode soir
           default: confort
@@ -360,23 +457,24 @@ blueprint:
             select:
               mode: dropdown
               options:
-                - label: Confort
-                  value: confort
-                - label: Confort -1
-                  value: confort -1
-                - label: Confort -2
-                  value: confort -2
-                - label: Éco
-                  value: éco
-                - label: Hors-gel
-                  value: hors-gel
-
+              - label: Confort
+                value: confort
+              - label: Confort -1
+                value: confort -1
+              - label: Confort -2
+                value: confort -2
+              - label: Éco
+                value: éco
+              - label: Hors-gel
+                value: hors-gel
+              multiple: false
+              custom_value: false
+              sort: false
     debug_section:
       name: Debug
       icon: mdi:bug
-      description: >-
-        Notification de debug envoyée via Notification Engine quand
-        input_boolean.debug est activé. Laisser vide pour désactiver.
+      description: Notification de debug envoyée via Notification Engine quand input_boolean.debug
+        est activé. Laisser vide pour désactiver.
       collapsed: true
       input:
         debug_notify_persons:
@@ -385,454 +483,499 @@ blueprint:
           default: []
           selector:
             entity:
-              domain: person
+              domain:
+              - person
               multiple: true
-
+              reorder: false
 mode: restart
-max_exceeded: silent
-
 trigger_variables:
   persons: !input persons
-
-trigger:
-  - alias: Activation de la gestion du chauffage
-    trigger: state
-    entity_id: input_boolean.chauffage
-    to: "on"
-    id: activation_chauffage
-
-  - alias: Réévaluation périodique
-    trigger: time_pattern
-    minutes: "/30"
-    id: reevaluation_periodique
-
-  - alias: Mode de maison modifié
-    trigger: state
-    entity_id: input_select.mode_de_maison
-    id: mode_maison
-
-  - alias: Mode de maison absent avec délai
-    trigger: state
-    entity_id: input_select.mode_de_maison
-    to: "Absent"
-    for:
-      minutes: !input absence_delay
-    id: absence_confirmee_mode_maison
-
-  - alias: Personne quitte la maison
-    trigger: state
-    entity_id: !input persons
-    from: home
-    id: presence_personnes
-
-  - alias: Personne arrive à la maison
-    trigger: state
-    entity_id: !input persons
-    to: home
-    id: presence_personnes
-
-  - alias: Absence confirmée des personnes suivies
-    trigger: template
-    value_template: >-
-      {% set personnes = expand(persons) | list %}
-      {% if personnes | count > 0 %}
-        {{ personnes | selectattr('state', 'eq', 'home') | list | count == 0 }}
-      {% else %}
-        false
-      {% endif %}
-    for:
-      minutes: !input absence_delay
-    id: absence_confirmee_personnes
-
-  - alias: Fenêtre ouverte avec délai
-    trigger: state
-    entity_id: !input window_sensors
-    to: "on"
-    for:
-      minutes: !input window_open_delay
-    id: fenetre_ouverte_delai
-
-  - alias: Fenêtre fermée
-    trigger: state
-    entity_id: !input window_sensors
-    to: "off"
-    id: fenetre_fermee
-
-  - alias: Début nuit semaine
-    trigger: time
-    at: !input semaine_debut_nuit
-    weekday: [mon, tue, wed, thu, fri]
-    id: semaine_debut_nuit
-
-  - alias: Début matin semaine
-    trigger: time
-    at: !input semaine_debut_matin
-    weekday: [mon, tue, wed, thu, fri]
-    id: semaine_debut_matin
-
-  - alias: Début journée semaine
-    trigger: time
-    at: !input semaine_debut_journee
-    weekday: [mon, tue, wed, thu, fri]
-    id: semaine_debut_journee
-
-  - alias: Début soir semaine
-    trigger: time
-    at: !input semaine_debut_soir
-    weekday: [mon, tue, wed, thu, fri]
-    id: semaine_debut_soir
-
-  - alias: Début nuit week-end
-    trigger: time
-    at: !input weekend_debut_nuit
-    weekday: [sat, sun]
-    id: weekend_debut_nuit
-
-  - alias: Début matin week-end
-    trigger: time
-    at: !input weekend_debut_matin
-    weekday: [sat, sun]
-    id: weekend_debut_matin
-
-  - alias: Début journée week-end
-    trigger: time
-    at: !input weekend_debut_journee
-    weekday: [sat, sun]
-    id: weekend_debut_journee
-
-  - alias: Début soir week-end
-    trigger: time
-    at: !input weekend_debut_soir
-    weekday: [sat, sun]
-    id: weekend_debut_soir
-
-condition:
-  - alias: Gestion du chauffage activée
-    condition: state
-    entity_id: input_boolean.chauffage
-    state: "on"
-
-action:
-  - alias: Initialisation du contexte
-    variables:
-      action_effectuee: false
-      contexte: ""
-      details_debug: ""
-      personnes_surveillees: !input persons
-      fenetres_surveillees: !input window_sensors
-      climate_entity_ids: !input climate_entities
-      nodon_entity_ids: !input nodon_select_entities
-      debug_persons: !input debug_notify_persons
-      delai_fenetre: !input window_open_delay
-      delai_absence: !input absence_delay
-      temperature_confort: !input confort_temperature
-      temperature_eco: !input eco_temperature
-      temperature_hors_gel: !input hors_gel_temperature
-      mode_fenetre_configure: !input mode_fenetre
-      mode_absence_configure: !input mode_absence
-      mode_nuit_configure: !input mode_nuit
-      mode_matin_configure: !input mode_matin
-      mode_journee_configure: !input mode_journee
-      mode_soir_configure: !input mode_soir
-      weekend_mode_nuit_configure: !input weekend_mode_nuit
-      weekend_mode_matin_configure: !input weekend_mode_matin
-      weekend_mode_journee_configure: !input weekend_mode_journee
-      weekend_mode_soir_configure: !input weekend_mode_soir
-      semaine_nuit: !input semaine_debut_nuit
-      semaine_matin: !input semaine_debut_matin
-      semaine_journee: !input semaine_debut_journee
-      semaine_soir: !input semaine_debut_soir
-      weekend_nuit: !input weekend_debut_nuit
-      weekend_matin: !input weekend_debut_matin
-      weekend_journee: !input weekend_debut_journee
-      weekend_soir: !input weekend_debut_soir
-      mode_maison: "{{ states('input_select.mode_de_maison') }}"
-      presence_active: >-
-        {% set personnes = expand(personnes_surveillees | default([], true)) | list %}
-        {% if personnes | count > 0 %}
-          {{ personnes | selectattr('state', 'eq', 'home') | list | count > 0 }}
-        {% else %}
-          {{ states('input_select.mode_de_maison') != 'Absent' }}
-        {% endif %}
-      absence_confirmee: >-
-        {% set absence_par_trigger = trigger.id in ['absence_confirmee_mode_maison', 'absence_confirmee_personnes'] %}
-        {% if absence_par_trigger %}
-          true
-        {% elif not (presence_active | bool) %}
-          {% set delai = delai_absence | int(0) %}
-          {% set personnes = expand(personnes_surveillees | default([], true)) | list %}
-          {% if delai == 0 %}
-            true
-          {% elif personnes | count > 0 %}
-            {% set personnes_absentes = personnes | rejectattr('state', 'eq', 'home') | list %}
-            {% if personnes_absentes | count == personnes | count %}
-              {# Départ de la maison : le capteur <personne>_a_la_maison ne bascule qu'entre home et hors home, #}
-              {# contrairement à person.* dont last_changed est remis à zéro à chaque changement de zone. #}
-              {% set ts_absence = namespace(valeurs=[]) %}
-              {% for p in personnes_absentes %}
-                {% set suivi = states['binary_sensor.' ~ p.object_id ~ '_a_la_maison'] %}
-                {% set ts_absence.valeurs = ts_absence.valeurs + [as_timestamp((suivi if suivi is not none else p).last_changed)] %}
-              {% endfor %}
-              {% set debut_absence = ts_absence.valeurs | max if ts_absence.valeurs | count > 0 else as_timestamp(now()) %}
-              {{ (as_timestamp(now()) - debut_absence) >= (delai * 60) }}
-            {% else %}
-              false
-            {% endif %}
-          {% else %}
-            {% set mode_maison_entity = states.input_select.mode_de_maison %}
-            {% if mode_maison_entity is not none and mode_maison_entity.state == 'Absent' %}
-              {{ (as_timestamp(now()) - as_timestamp(mode_maison_entity.last_changed)) >= (delai * 60) }}
-            {% else %}
-              false
-            {% endif %}
-          {% endif %}
-        {% else %}
-          false
-        {% endif %}
-      fenetre_ouverte: >-
-        {% set fenetres = expand(fenetres_surveillees) | list %}
-        {% if fenetres | count == 0 %}
-          false
-        {% else %}
-          {{ fenetres | selectattr('state', 'in', ['on', 'open']) | list | count > 0 }}
-        {% endif %}
-      type_jour: >-
-        {% if now().isoweekday() in [6, 7] %}
-          week-end
-        {% else %}
-          semaine
-        {% endif %}
-      heure_actuelle: "{{ now().strftime('%H:%M:%S') }}"
-      plage_courante: >-
-        {% if now().isoweekday() in [6, 7] %}
-          {% set debut_nuit = weekend_nuit %}
-          {% set debut_matin = weekend_matin %}
-          {% set debut_journee = weekend_journee %}
-          {% set debut_soir = weekend_soir %}
-        {% else %}
-          {% set debut_nuit = semaine_nuit %}
-          {% set debut_matin = semaine_matin %}
-          {% set debut_journee = semaine_journee %}
-          {% set debut_soir = semaine_soir %}
-        {% endif %}
-        {% if heure_actuelle >= debut_nuit or heure_actuelle < debut_matin %}
-          nuit
-        {% elif heure_actuelle >= debut_matin and heure_actuelle < debut_journee %}
-          matin
-        {% elif heure_actuelle >= debut_journee and heure_actuelle < debut_soir %}
-          journée
-        {% else %}
-          soir
-        {% endif %}
-      mode_calcule: >-
-        {% if fenetre_ouverte | bool %}
-          {{ mode_fenetre_configure }}
-        {% elif absence_confirmee | bool %}
-          {{ mode_absence_configure }}
-        {% elif type_jour == 'week-end' and plage_courante == 'nuit' %}
-          {{ weekend_mode_nuit_configure }}
-        {% elif type_jour == 'week-end' and plage_courante == 'matin' %}
-          {{ weekend_mode_matin_configure }}
-        {% elif type_jour == 'week-end' and plage_courante == 'journée' %}
-          {{ weekend_mode_journee_configure }}
-        {% elif type_jour == 'week-end' and plage_courante == 'soir' %}
-          {{ weekend_mode_soir_configure }}
-        {% elif plage_courante == 'nuit' %}
-          {{ mode_nuit_configure }}
-        {% elif plage_courante == 'matin' %}
-          {{ mode_matin_configure }}
-        {% elif plage_courante == 'journée' %}
-          {{ mode_journee_configure }}
-        {% else %}
-          {{ mode_soir_configure }}
-        {% endif %}
-      temperature_cible: >-
-        {% if mode_calcule == 'confort' %}
-          {{ temperature_confort }}
-        {% elif mode_calcule == 'confort -1' %}
-          {{ temperature_confort - 1 }}
-        {% elif mode_calcule == 'confort -2' %}
-          {{ temperature_confort - 2 }}
-        {% elif mode_calcule == 'éco' %}
-          {{ temperature_eco }}
-        {% else %}
-          {{ temperature_hors_gel }}
-        {% endif %}
-      option_nodon: >-
-        {% if mode_calcule == 'confort' %}
-          comfort
-        {% elif mode_calcule == 'confort -1' %}
-          comfort_-1
-        {% elif mode_calcule == 'confort -2' %}
-          comfort_-2
-        {% elif mode_calcule == 'éco' %}
-          eco
-        {% elif mode_calcule == 'hors-gel' %}
-          frost_protection
-        {% else %}
-          eco
-        {% endif %}
-      netatmo_a_regler: >-
-        {{ climate_entity_ids
-          | reject('is_state', 'unavailable')
-          | reject('is_state_attr', 'temperature', temperature_cible | float(0))
-          | list }}
-
-  - alias: Logique métier
-    choose:
-      - alias: Fenêtre ouverte
-        conditions:
-          - alias: Vérifier qu'une fenêtre est ouverte
-            condition: template
-            value_template: "{{ fenetre_ouverte | bool }}"
-        sequence:
-          - alias: Appliquer la température aux Netatmo
-            if:
-              - alias: Vérifier qu'une consigne Netatmo doit changer
-                condition: template
-                value_template: "{{ netatmo_a_regler | count > 0 }}"
-            then:
-              - alias: Régler les Netatmo
-                action: script.set_netatmo_temperature_safe
-                data:
-                  target:
-                    entity_id: "{{ netatmo_a_regler }}"
-                  temperature: "{{ temperature_cible | float }}"
-          - alias: Appliquer le mode aux NodOn
-            if:
-              - alias: Vérifier la présence de chauffages NodOn
-                condition: template
-                value_template: "{{ nodon_entity_ids | count > 0 }}"
-            then:
-              - alias: Régler les NodOn
-                action: select.select_option
-                target:
-                  entity_id: !input nodon_select_entities
-                data:
-                  option: "{{ option_nodon }}"
-          - alias: Préparer le contexte
-            variables:
-              action_effectuee: true
-              contexte: "Chauffage réduit car une fenêtre est ouverte"
-              details_debug: >-
-                trigger: {{ trigger.id if trigger is defined and trigger.id is defined else 'manuel' }}
-                | mode_maison: {{ mode_maison }}
-                | delai_absence_min: {{ delai_absence }}
-                | delai_fenetre_min: {{ delai_fenetre }}
-                | type_jour: {{ type_jour }}
-                | plage: {{ plage_courante }}
-                | presence: {{ presence_active }}
-                | absence_confirmee: {{ absence_confirmee }}
-                | fenetre_ouverte: {{ fenetre_ouverte }}
-                | mode: {{ mode_calcule }}
-                | mode_nodon: {{ option_nodon }}
-                | temperature: {{ temperature_cible }}
-
-      - alias: Absence confirmée
-        conditions:
-          - alias: Vérifier l'absence confirmée
-            condition: template
-            value_template: "{{ absence_confirmee | bool }}"
-        sequence:
-          - alias: Appliquer la température aux Netatmo
-            if:
-              - alias: Vérifier qu'une consigne Netatmo doit changer
-                condition: template
-                value_template: "{{ netatmo_a_regler | count > 0 }}"
-            then:
-              - alias: Régler les Netatmo
-                action: script.set_netatmo_temperature_safe
-                data:
-                  target:
-                    entity_id: "{{ netatmo_a_regler }}"
-                  temperature: "{{ temperature_cible | float }}"
-          - alias: Appliquer le mode aux NodOn
-            if:
-              - alias: Vérifier la présence de chauffages NodOn
-                condition: template
-                value_template: "{{ nodon_entity_ids | count > 0 }}"
-            then:
-              - alias: Régler les NodOn
-                action: select.select_option
-                target:
-                  entity_id: !input nodon_select_entities
-                data:
-                  option: "{{ option_nodon }}"
-          - alias: Préparer le contexte
-            variables:
-              action_effectuee: true
-              contexte: "Chauffage réduit en absence"
-              details_debug: >-
-                trigger: {{ trigger.id if trigger is defined and trigger.id is defined else 'manuel' }}
-                | mode_maison: {{ mode_maison }}
-                | delai_absence_min: {{ delai_absence }}
-                | delai_fenetre_min: {{ delai_fenetre }}
-                | type_jour: {{ type_jour }}
-                | plage: {{ plage_courante }}
-                | presence: {{ presence_active }}
-                | absence_confirmee: {{ absence_confirmee }}
-                | fenetre_ouverte: {{ fenetre_ouverte }}
-                | mode: {{ mode_calcule }}
-                | mode_nodon: {{ option_nodon }}
-                | temperature: {{ temperature_cible }}
-
-    default:
-      - alias: Appliquer la température aux Netatmo
-        if:
-          - alias: Vérifier qu'une consigne Netatmo doit changer
-            condition: template
-            value_template: "{{ netatmo_a_regler | count > 0 }}"
-        then:
-          - alias: Régler les Netatmo
-            action: script.set_netatmo_temperature_safe
-            data:
-              target:
-                entity_id: "{{ netatmo_a_regler }}"
-              temperature: "{{ temperature_cible | float }}"
-      - alias: Appliquer le mode aux NodOn
-        if:
-          - alias: Vérifier la présence de chauffages NodOn
-            condition: template
-            value_template: "{{ nodon_entity_ids | count > 0 }}"
-        then:
-          - alias: Régler les NodOn
-            action: select.select_option
-            target:
-              entity_id: !input nodon_select_entities
-            data:
-              option: "{{ option_nodon }}"
-      - alias: Préparer le contexte
-        variables:
-          action_effectuee: true
-          contexte: "Chauffage piloté selon la plage horaire"
-          details_debug: >-
-            trigger: {{ trigger.id if trigger is defined and trigger.id is defined else 'manuel' }}
-            | mode_maison: {{ mode_maison }}
-            | delai_absence_min: {{ delai_absence }}
-            | delai_fenetre_min: {{ delai_fenetre }}
-            | type_jour: {{ type_jour }}
-            | plage: {{ plage_courante }}
-            | presence: {{ presence_active }}
-            | absence_confirmee: {{ absence_confirmee }}
-            | fenetre_ouverte: {{ fenetre_ouverte }}
-            | mode: {{ mode_calcule }}
-            | mode_nodon: {{ option_nodon }}
-            | temperature: {{ temperature_cible }}
-
-  - alias: Debug
-    if:
+  capteur_piece_tv: !input room_temperature_sensor
+  climates_tv: !input climate_entities
+  confort_tv: !input confort_temperature
+  marge_tv: !input surchauffe_marge
+triggers:
+- alias: Activation de la gestion du chauffage
+  trigger: state
+  entity_id: input_boolean.chauffage
+  to: 'on'
+  id: activation_chauffage
+- alias: Réévaluation périodique
+  trigger: time_pattern
+  minutes: /30
+  id: reevaluation_periodique
+- alias: Mode de maison modifié
+  trigger: state
+  entity_id: input_select.mode_de_maison
+  id: mode_maison
+- alias: Mode de maison absent avec délai
+  trigger: state
+  entity_id: input_select.mode_de_maison
+  to: Absent
+  for:
+    minutes: !input absence_delay
+  id: absence_confirmee_mode_maison
+- alias: Personne quitte la maison
+  trigger: state
+  entity_id: !input persons
+  from: home
+  id: presence_personnes
+- alias: Personne arrive à la maison
+  trigger: state
+  entity_id: !input persons
+  to: home
+  id: presence_personnes
+- alias: Absence confirmée des personnes suivies
+  trigger: template
+  value_template: "{% set personnes = expand(persons) | list %} {% if personnes |
+    count > 0 %}\n  {{ personnes | selectattr('state', 'eq', 'home') | list | count
+    == 0 }}\n{% else %}\n  false\n{% endif %}"
+  for:
+    minutes: !input absence_delay
+  id: absence_confirmee_personnes
+- alias: Fenêtre ouverte avec délai
+  trigger: state
+  entity_id: !input window_sensors
+  to: 'on'
+  for:
+    minutes: !input window_open_delay
+  id: fenetre_ouverte_delai
+- alias: Fenêtre fermée
+  trigger: state
+  entity_id: !input window_sensors
+  to: 'off'
+  id: fenetre_fermee
+- alias: Consigne modifiée
+  trigger: state
+  entity_id: !input climate_entities
+  attribute: temperature
+  for:
+    seconds: 3
+  id: consigne_modifiee
+- alias: Fin de dérogation
+  trigger: state
+  entity_id: !input derogation_timer
+  from: active
+  to: idle
+  id: fin_derogation
+- alias: Pièce au-dessus de la consigne
+  trigger: template
+  value_template: '{% set t = states(capteur_piece_tv) | float(none) if capteur_piece_tv
+    else none %} {% set clim = climates_tv | reject(''is_state'', ''unavailable'')
+    | list %} {% set ref = state_attr(clim[0], ''temperature'') | float(none) if clim
+    | count > 0 else confort_tv | float(none) %} {{ t is number and ref is number
+    and t >= ref + (marge_tv | float(0.5)) }}'
+  id: surchauffe_piece
+- alias: Début nuit semaine
+  trigger: time
+  at: !input semaine_debut_nuit
+  weekday:
+  - mon
+  - tue
+  - wed
+  - thu
+  - fri
+  id: debut_nuit_semaine
+- alias: Début matin semaine
+  trigger: time
+  at: !input semaine_debut_matin
+  weekday:
+  - mon
+  - tue
+  - wed
+  - thu
+  - fri
+  id: debut_matin_semaine
+- alias: Début journée semaine
+  trigger: time
+  at: !input semaine_debut_journee
+  weekday:
+  - mon
+  - tue
+  - wed
+  - thu
+  - fri
+  id: debut_journee_semaine
+- alias: Début soir semaine
+  trigger: time
+  at: !input semaine_debut_soir
+  weekday:
+  - mon
+  - tue
+  - wed
+  - thu
+  - fri
+  id: debut_soir_semaine
+- alias: Début nuit week-end
+  trigger: time
+  at: !input weekend_debut_nuit
+  weekday:
+  - sat
+  - sun
+  id: debut_nuit_weekend
+- alias: Début matin week-end
+  trigger: time
+  at: !input weekend_debut_matin
+  weekday:
+  - sat
+  - sun
+  id: debut_matin_weekend
+- alias: Début journée week-end
+  trigger: time
+  at: !input weekend_debut_journee
+  weekday:
+  - sat
+  - sun
+  id: debut_journee_weekend
+- alias: Début soir week-end
+  trigger: time
+  at: !input weekend_debut_soir
+  weekday:
+  - sat
+  - sun
+  id: debut_soir_weekend
+actions:
+- alias: Initialisation du contexte
+  variables:
+    action_effectuee: false
+    contexte: ''
+    details_debug: ''
+    personnes_surveillees: !input persons
+    fenetres_surveillees: !input window_sensors
+    climate_entity_ids: !input climate_entities
+    nodon_entity_ids: !input nodon_select_entities
+    debug_persons: !input debug_notify_persons
+    delai_fenetre: !input window_open_delay
+    delai_absence: !input absence_delay
+    temperature_confort: !input confort_temperature
+    temperature_eco: !input eco_temperature
+    temperature_hors_gel: !input hors_gel_temperature
+    mode_fenetre_configure: !input mode_fenetre
+    mode_absence_configure: !input mode_absence
+    capteur_piece: !input room_temperature_sensor
+    marge_surchauffe: !input surchauffe_marge
+    mode_surchauffe_configure: !input mode_surchauffe
+    mode_nuit_configure: !input mode_nuit
+    mode_matin_configure: !input mode_matin
+    mode_journee_configure: !input mode_journee
+    mode_soir_configure: !input mode_soir
+    weekend_mode_nuit_configure: !input weekend_mode_nuit
+    weekend_mode_matin_configure: !input weekend_mode_matin
+    weekend_mode_journee_configure: !input weekend_mode_journee
+    weekend_mode_soir_configure: !input weekend_mode_soir
+    semaine_nuit: !input semaine_debut_nuit
+    semaine_matin: !input semaine_debut_matin
+    semaine_journee: !input semaine_debut_journee
+    semaine_soir: !input semaine_debut_soir
+    weekend_nuit: !input weekend_debut_nuit
+    weekend_matin: !input weekend_debut_matin
+    weekend_journee: !input weekend_debut_journee
+    weekend_soir: !input weekend_debut_soir
+    mode_maison: '{{ states(''input_select.mode_de_maison'') }}'
+    presence_active: "{% set personnes = expand(personnes_surveillees | default([],
+      true)) | list %} {% if personnes | count > 0 %}\n  {{ personnes | selectattr('state',
+      'eq', 'home') | list | count > 0 }}\n{% else %}\n  {{ states('input_select.mode_de_maison')
+      != 'Absent' }}\n{% endif %}"
+    absence_confirmee: "{% set absence_par_trigger = trigger.id in ['absence_confirmee_mode_maison',
+      'absence_confirmee_personnes'] %} {% if absence_par_trigger %}\n  true\n{% elif
+      not (presence_active | bool) %}\n  {% set delai = delai_absence | int(0) %}\n
+      \ {% set personnes = expand(personnes_surveillees | default([], true)) | list
+      %}\n  {% if delai == 0 %}\n    true\n  {% elif personnes | count > 0 %}\n    {%
+      set personnes_absentes = personnes | rejectattr('state', 'eq', 'home') | list
+      %}\n    {% if personnes_absentes | count == personnes | count %}\n      {# Départ
+      de la maison : le capteur <personne>_a_la_maison ne bascule qu'entre home et
+      hors home, #}\n      {# contrairement à person.* dont last_changed est remis
+      à zéro à chaque changement de zone. #}\n      {% set ts_absence = namespace(valeurs=[])
+      %}\n      {% for p in personnes_absentes %}\n        {% set suivi = states['binary_sensor.'
+      ~ p.object_id ~ '_a_la_maison'] %}\n        {% set ts_absence.valeurs = ts_absence.valeurs
+      + [as_timestamp((suivi if suivi is not none else p).last_changed)] %}\n      {%
+      endfor %}\n      {% set debut_absence = ts_absence.valeurs | max if ts_absence.valeurs
+      | count > 0 else as_timestamp(now()) %}\n      {{ (as_timestamp(now()) - debut_absence)
+      >= (delai * 60) }}\n    {% else %}\n      false\n    {% endif %}\n  {% else
+      %}\n    {% set mode_maison_entity = states.input_select.mode_de_maison %}\n
+      \   {% if mode_maison_entity is not none and mode_maison_entity.state == 'Absent'
+      %}\n      {{ (as_timestamp(now()) - as_timestamp(mode_maison_entity.last_changed))
+      >= (delai * 60) }}\n    {% else %}\n      false\n    {% endif %}\n  {% endif
+      %}\n{% else %}\n  false\n{% endif %}"
+    fenetre_ouverte: "{% set fenetres = expand(fenetres_surveillees) | list %} {%
+      if fenetres | count == 0 %}\n  false\n{% else %}\n  {{ fenetres | selectattr('state',
+      'in', ['on', 'open']) | list | count > 0 }}\n{% endif %}"
+    type_jour: "{% if now().isoweekday() in [6, 7] %}\n  week-end\n{% else %}\n  semaine\n{%
+      endif %}"
+    heure_actuelle: '{{ now().strftime(''%H:%M:%S'') }}'
+    plage_courante: "{% if now().isoweekday() in [6, 7] %}\n  {% set debut_nuit =
+      weekend_nuit %}\n  {% set debut_matin = weekend_matin %}\n  {% set debut_journee
+      = weekend_journee %}\n  {% set debut_soir = weekend_soir %}\n{% else %}\n  {%
+      set debut_nuit = semaine_nuit %}\n  {% set debut_matin = semaine_matin %}\n
+      \ {% set debut_journee = semaine_journee %}\n  {% set debut_soir = semaine_soir
+      %}\n{% endif %} {% if heure_actuelle >= debut_nuit or heure_actuelle < debut_matin
+      %}\n  nuit\n{% elif heure_actuelle >= debut_matin and heure_actuelle < debut_journee
+      %}\n  matin\n{% elif heure_actuelle >= debut_journee and heure_actuelle < debut_soir
+      %}\n  journée\n{% else %}\n  soir\n{% endif %}"
+    mode_planifie: "{% if fenetre_ouverte | bool %}\n  {{ mode_fenetre_configure }}\n{%
+      elif absence_confirmee | bool %}\n  {{ mode_absence_configure }}\n{% elif type_jour
+      == 'week-end' and plage_courante == 'nuit' %}\n  {{ weekend_mode_nuit_configure
+      }}\n{% elif type_jour == 'week-end' and plage_courante == 'matin' %}\n  {{ weekend_mode_matin_configure
+      }}\n{% elif type_jour == 'week-end' and plage_courante == 'journée' %}\n  {{
+      weekend_mode_journee_configure }}\n{% elif type_jour == 'week-end' and plage_courante
+      == 'soir' %}\n  {{ weekend_mode_soir_configure }}\n{% elif plage_courante ==
+      'nuit' %}\n  {{ mode_nuit_configure }}\n{% elif plage_courante == 'matin' %}\n
+      \ {{ mode_matin_configure }}\n{% elif plage_courante == 'journée' %}\n  {{ mode_journee_configure
+      }}\n{% else %}\n  {{ mode_soir_configure }}\n{% endif %}"
+    temperatures_modes: '{{ {''confort'': temperature_confort | float, ''confort -1'':
+      temperature_confort | float - 1, ''confort -2'': temperature_confort | float
+      - 2, ''éco'': temperature_eco | float, ''hors-gel'': temperature_hors_gel |
+      float} }}'
+    rangs_modes: '{{ {''hors-gel'': 0, ''éco'': 1, ''confort -2'': 2, ''confort -1'':
+      3, ''confort'': 4} }}'
+    options_nodon_modes: '{{ {''confort'': ''comfort'', ''confort -1'': ''comfort_-1'',
+      ''confort -2'': ''comfort_-2'', ''éco'': ''eco'', ''hors-gel'': ''frost_protection''}
+      }}'
+    temperature_piece: "{% set s = states[capteur_piece] if capteur_piece else none
+      %} {% if s is not none and (now() - s.last_reported).total_seconds() < 7200
+      %}\n  {{ s.state | float(none) }}\n{% else %}\n  {{ none }}\n{% endif %}"
+    temperature_planifiee: '{{ temperatures_modes[mode_planifie] }}'
+    deja_en_surchauffe: '{% set t = temperatures_modes[mode_surchauffe_configure]
+      %} {% set opt = options_nodon_modes[mode_surchauffe_configure] %} {% set clim
+      = climate_entity_ids | reject(''is_state'', ''unavailable'') | list %} {{ (clim
+      | count + nodon_entity_ids | count) > 0 and (clim | select(''is_state_attr'',
+      ''temperature'', t) | list | count == clim | count) and (nodon_entity_ids |
+      select(''is_state'', opt) | list | count == nodon_entity_ids | count) }}'
+    surchauffe: "{% if temperature_piece is number and rangs_modes[mode_planifie]
+      > rangs_modes[mode_surchauffe_configure] %}\n  {% set seuil = temperature_planifiee
+      if deja_en_surchauffe | bool else temperature_planifiee + (marge_surchauffe
+      | float(0.5)) %}\n  {{ temperature_piece >= seuil }}\n{% else %}\n  false\n{%
+      endif %}"
+    mode_calcule: '{{ mode_surchauffe_configure if surchauffe | bool else mode_planifie
+      }}'
+    temperature_cible: "{% if mode_calcule == 'confort' %}\n  {{ temperature_confort
+      }}\n{% elif mode_calcule == 'confort -1' %}\n  {{ temperature_confort - 1 }}\n{%
+      elif mode_calcule == 'confort -2' %}\n  {{ temperature_confort - 2 }}\n{% elif
+      mode_calcule == 'éco' %}\n  {{ temperature_eco }}\n{% else %}\n  {{ temperature_hors_gel
+      }}\n{% endif %}"
+    option_nodon: "{% if mode_calcule == 'confort' %}\n  comfort\n{% elif mode_calcule
+      == 'confort -1' %}\n  comfort_-1\n{% elif mode_calcule == 'confort -2' %}\n
+      \ comfort_-2\n{% elif mode_calcule == 'éco' %}\n  eco\n{% elif mode_calcule
+      == 'hors-gel' %}\n  frost_protection\n{% else %}\n  eco\n{% endif %}"
+    netatmo_a_regler: '{% set disponibles = climate_entity_ids | reject(''is_state'',
+      ''unavailable'') | list %} {# Une consigne manuelle expirée fait revenir la
+      vanne au mode de la maison Netatmo : on la réapplique même si la température
+      correspond. #} {{ ((disponibles | reject(''is_state_attr'', ''temperature'',
+      temperature_cible | float(0)) | list) + (disponibles | reject(''is_state_attr'',
+      ''preset_mode'', ''manual'') | list)) | unique | list }}'
+    derogation_timer_id: !input derogation_timer
+    derogation_active: '{{ derogation_timer_id is string and is_state(derogation_timer_id,
+      ''active'') }}'
+    derogation_manuelle: "{% if trigger.id | default('') != 'consigne_modifiee' or
+      derogation_timer_id is not string or fenetre_ouverte | bool %}\n  false\n{%
+      else %}\n  {# Réglage manuel : consigne différente de la cible et non écrite
+      par cette automatisation. #}\n  {% set avant = trigger.from_state.attributes.get('temperature')
+      if trigger.from_state else none %}\n  {% set apres = trigger.to_state.attributes.get('temperature')
+      if trigger.to_state else none %}\n  {{ avant is number and apres is number and
+      apres != temperature_cible | float and trigger.to_state.context.id != this.context.id
+      }}\n{% endif %}"
+- alias: Dérogation manuelle
+  choose:
+  - alias: Consigne modifiée
+    conditions:
+    - condition: trigger
+      id:
+      - consigne_modifiee
+    sequence:
+    - alias: Démarrer la dérogation si le réglage est manuel
+      if:
       - condition: template
-        value_template: "{{ action_effectuee | bool and is_state('input_boolean.debug', 'on') and debug_persons | count > 0 }}"
-    then:
-      - alias: Envoyer debug via notification engine
-        action: notification_engine.create_event
+        value_template: '{{ derogation_manuelle | bool }}'
+      then:
+      - alias: Conserver le réglage jusqu'à la plage suivante
+        action: timer.start
         target:
-          entity_id: !input debug_notify_persons
+          entity_id: !input derogation_timer
         data:
-          key: debug_chauffage
-          strategy: info
-          title: "🔥 {{ this.attributes.friendly_name }}"
-          message: >-
-            {{ contexte }}{% if details_debug | default('', true) | trim != '' %} | {{ details_debug }}{% endif %}
-          source_entity: "{{ this.entity_id }}"
-          context_label: "{{ this.attributes.friendly_name }}"
+          duration: "{% set maintenant = now() %} {% set ns = namespace(debuts=[])
+            %} {% for jour in [0, 1] %}\n  {% set week_end = (maintenant + timedelta(days=jour)).isoweekday()
+            in [6, 7] %}\n  {% for heure in ([weekend_matin, weekend_journee, weekend_soir,
+            weekend_nuit] if week_end else [semaine_matin, semaine_journee, semaine_soir,
+            semaine_nuit]) %}\n    {% set debut = as_timestamp(today_at(heure) + timedelta(days=jour))
+            %}\n    {% if debut > as_timestamp(maintenant) %}\n      {% set ns.debuts
+            = ns.debuts + [debut] %}\n    {% endif %}\n  {% endfor %}\n{% endfor %}
+            {{ [(ns.debuts | min) - as_timestamp(maintenant), 3600] | max | int }}"
+    - alias: Ne rien renvoyer
+      stop: Changement de consigne pris en compte
+  - alias: 'Fenêtre ouverte ou absence confirmée : fin de la dérogation'
+    conditions:
+    - condition: trigger
+      id:
+      - fenetre_ouverte_delai
+      - absence_confirmee_mode_maison
+      - absence_confirmee_personnes
+    - condition: template
+      value_template: '{{ derogation_active | bool }}'
+    sequence:
+    - alias: Annuler la dérogation
+      action: timer.cancel
+      target:
+        entity_id: !input derogation_timer
+  - alias: Dérogation en cours
+    conditions:
+    - condition: template
+      value_template: '{{ derogation_active | bool }}'
+    sequence:
+    - alias: Laisser le réglage manuel
+      stop: Dérogation manuelle en cours
+- alias: Logique métier
+  choose:
+  - alias: Fenêtre ouverte
+    conditions:
+    - alias: Vérifier qu'une fenêtre est ouverte
+      condition: template
+      value_template: '{{ fenetre_ouverte | bool }}'
+    sequence:
+    - alias: Appliquer la température aux Netatmo
+      if:
+      - alias: Vérifier qu'une consigne Netatmo doit changer
+        condition: template
+        value_template: '{{ netatmo_a_regler | count > 0 }}'
+      then:
+      - alias: Régler les Netatmo
+        action: climate.set_temperature
+        target:
+          entity_id: '{{ netatmo_a_regler }}'
+        data:
+          temperature: '{{ temperature_cible | float }}'
+    - alias: Appliquer le mode aux NodOn
+      if:
+      - alias: Vérifier la présence de chauffages NodOn
+        condition: template
+        value_template: '{{ nodon_entity_ids | count > 0 }}'
+      then:
+      - alias: Régler les NodOn
+        action: select.select_option
+        target:
+          entity_id: !input nodon_select_entities
+        data:
+          option: '{{ option_nodon }}'
+    - alias: Préparer le contexte
+      variables:
+        action_effectuee: true
+        contexte: Chauffage réduit car une fenêtre est ouverte
+        details_debug: 'trigger: {{ trigger.id if trigger is defined and trigger.id
+          is defined else ''manuel'' }} | mode_maison: {{ mode_maison }} | delai_absence_min:
+          {{ delai_absence }} | delai_fenetre_min: {{ delai_fenetre }} | type_jour:
+          {{ type_jour }} | plage: {{ plage_courante }} | presence: {{ presence_active
+          }} | absence_confirmee: {{ absence_confirmee }} | fenetre_ouverte: {{ fenetre_ouverte
+          }} | mode: {{ mode_calcule }} | mode_nodon: {{ option_nodon }} | temperature:
+          {{ temperature_cible }}'
+  - alias: Absence confirmée
+    conditions:
+    - alias: Vérifier l'absence confirmée
+      condition: template
+      value_template: '{{ absence_confirmee | bool }}'
+    sequence:
+    - alias: Appliquer la température aux Netatmo
+      if:
+      - alias: Vérifier qu'une consigne Netatmo doit changer
+        condition: template
+        value_template: '{{ netatmo_a_regler | count > 0 }}'
+      then:
+      - alias: Régler les Netatmo
+        action: climate.set_temperature
+        target:
+          entity_id: '{{ netatmo_a_regler }}'
+        data:
+          temperature: '{{ temperature_cible | float }}'
+    - alias: Appliquer le mode aux NodOn
+      if:
+      - alias: Vérifier la présence de chauffages NodOn
+        condition: template
+        value_template: '{{ nodon_entity_ids | count > 0 }}'
+      then:
+      - alias: Régler les NodOn
+        action: select.select_option
+        target:
+          entity_id: !input nodon_select_entities
+        data:
+          option: '{{ option_nodon }}'
+    - alias: Préparer le contexte
+      variables:
+        action_effectuee: true
+        contexte: Chauffage réduit en absence
+        details_debug: 'trigger: {{ trigger.id if trigger is defined and trigger.id
+          is defined else ''manuel'' }} | mode_maison: {{ mode_maison }} | delai_absence_min:
+          {{ delai_absence }} | delai_fenetre_min: {{ delai_fenetre }} | type_jour:
+          {{ type_jour }} | plage: {{ plage_courante }} | presence: {{ presence_active
+          }} | absence_confirmee: {{ absence_confirmee }} | fenetre_ouverte: {{ fenetre_ouverte
+          }} | mode: {{ mode_calcule }} | mode_nodon: {{ option_nodon }} | temperature:
+          {{ temperature_cible }}'
+  - alias: Absence en cours de confirmation
+    conditions:
+    - alias: Absence pas encore confirmée, consigne conservée
+      condition: template
+      value_template: '{{ not (presence_active | bool) and not (absence_confirmee
+        | bool) }}'
+    sequence:
+    - alias: Préparer le contexte
+      variables:
+        contexte: Absence en cours de confirmation, consigne conservée
+  default:
+  - alias: Appliquer la température aux Netatmo
+    if:
+    - alias: Vérifier qu'une consigne Netatmo doit changer
+      condition: template
+      value_template: '{{ netatmo_a_regler | count > 0 }}'
+    then:
+    - alias: Régler les Netatmo
+      action: climate.set_temperature
+      target:
+        entity_id: '{{ netatmo_a_regler }}'
+      data:
+        temperature: '{{ temperature_cible | float }}'
+  - alias: Appliquer le mode aux NodOn
+    if:
+    - alias: Vérifier la présence de chauffages NodOn
+      condition: template
+      value_template: '{{ nodon_entity_ids | count > 0 }}'
+    then:
+    - alias: Régler les NodOn
+      action: select.select_option
+      target:
+        entity_id: !input nodon_select_entities
+      data:
+        option: '{{ option_nodon }}'
+  - alias: Préparer le contexte
+    variables:
+      action_effectuee: true
+      contexte: "{% if surchauffe | bool %}\n  Chauffage réduit : la pièce est déjà
+        à {{ temperature_piece }} °C (consigne prévue {{ temperature_planifiee }}
+        °C)\n{% else %}\n  Chauffage piloté selon la plage horaire\n{% endif %}"
+      details_debug: 'trigger: {{ trigger.id if trigger is defined and trigger.id
+        is defined else ''manuel'' }} | temperature_piece: {{ temperature_piece }}
+        | mode_planifie: {{ mode_planifie }} | surchauffe: {{ surchauffe }} | mode_maison:
+        {{ mode_maison }} | delai_absence_min: {{ delai_absence }} | delai_fenetre_min:
+        {{ delai_fenetre }} | type_jour: {{ type_jour }} | plage: {{ plage_courante
+        }} | presence: {{ presence_active }} | absence_confirmee: {{ absence_confirmee
+        }} | fenetre_ouverte: {{ fenetre_ouverte }} | mode: {{ mode_calcule }} | mode_nodon:
+        {{ option_nodon }} | temperature: {{ temperature_cible }}'
+- alias: Debug
+  if:
+  - condition: template
+    value_template: '{{ action_effectuee | bool and is_state(''input_boolean.debug'',
+      ''on'') and debug_persons | count > 0 }}'
+  then:
+  - alias: Envoyer debug via notification engine
+    action: notification_engine.create_event
+    target:
+      entity_id: !input debug_notify_persons
+    data:
+      key: debug_chauffage
+      strategy: info
+      title: "\U0001F525 {{ this.attributes.friendly_name }}"
+      message: '{{ contexte }}{% if details_debug | default('''', true) | trim !=
+        '''' %} | {{ details_debug }}{% endif %}'
+      source_entity: '{{ this.entity_id }}'
+      context_label: '{{ this.attributes.friendly_name }}'
+conditions:
+- alias: Gestion du chauffage activée
+  condition: state
+  entity_id: input_boolean.chauffage
+  state: 'on'

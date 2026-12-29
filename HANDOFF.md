@@ -3,8 +3,8 @@
 ## Last Agent
 
 - Name: Claude
-- Date: 2026-10-18
-- Context: Audit de l'instance Home Assistant (2026.10.1), correction des blueprints chauffage et veilleuse, resync du depot avec HA.
+- Date: 2026-12-29
+- Context: Correction des alertes Spook dans Home Assistant (2026.12.4), resync du blueprint chauffage depuis HA.
 
 ---
 
@@ -25,6 +25,8 @@
 - ✅ Veilleuse : `color_temp_kelvin` au lieu de `kelvin`
 - ✅ Resync depuis HA : `veilleuse.yaml`, `lumiere_auto_presence.yaml`, ajout de `securite_alarme_actions.yaml` et `securite_alarme_declenchement.yaml`
 - ✅ README.md : ajout des 2 blueprints securite, prerequis et fonctionnement du chauffage et de la lumiere presence
+- ✅ Chauffage, veilleuse, lumiere presence : suppression de `max_exceeded: silent`, sans effet en `mode: restart` (alerte Spook), dans HA et dans le depot
+- ✅ Resync depuis HA : `blueprint_chauffage_piece.yaml` (derogation manuelle, capteur de temperature de la piece)
 - ✅ Scan donnees sensibles du depot : rien trouve
 
 ---
@@ -60,7 +62,7 @@
 ## Open Questions / Risks
 
 - 🔴 Blocking: Aucun
-- 🟡 Risk: Le blueprint chauffage depend d'entites et scripts externes (`input_select.mode_de_maison`, `input_boolean.chauffage`, `script.set_netatmo_temperature_safe`, `notification_engine.create_event` en debug)
+- 🟡 Risk: Le blueprint chauffage depend d'entites et scripts externes (`input_select.mode_de_maison`, `input_boolean.chauffage`, `notification_engine.create_event` en debug)
 - 🟡 Risk: Non verifie en conditions reelles : absence apres un changement zone a zone, absence de 429 lors d'un vrai changement de consigne, comportement runtime de la nouvelle veilleuse
 - 🟡 Risk: Capteurs `binary_sensor.<personne>_a_la_maison` crees dans HA uniquement (non versionnes)
 - Question: Aucun
